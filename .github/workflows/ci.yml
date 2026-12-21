@@ -2,7 +2,7 @@ name: Unity Project CI
 
 on:
   push:
-    branches: [ main, master, "feat/**" ]
+    branches: [ main, master, "feat/**", "chore/**" ]
   pull_request:
     branches: [ main, master ]
 
@@ -17,27 +17,27 @@ jobs:
       - name: Check Unity core folders
         run: |
           if [ -d "Assets" ]; then
-            echo "Assets klasörü bulundu."
+            echo "Assets folder found."
           else
-            echo "::warning::Kök dizinde Assets klasörü yok."
+            echo "::warning::Assets folder not found at root."
           fi
 
       - name: List C# scripts
         run: |
           CS_COUNT=$(find . -name "*.cs" -not -path "*/Library/*" | wc -l)
-          echo "Bulunan toplam C# script sayısı: $CS_COUNT"
+          echo "Total C# scripts found: $CS_COUNT"
           test "$CS_COUNT" -gt 0
 
       - name: Check for unresolved merge conflicts
         run: |
           if grep -rnE "^(<<<<<<<|=======|>>>>>>>)" --include="*.cs" --include="*.unity" --include="*.prefab" .; then
-            echo "::error::Çözülmemiş merge conflict işareti bulundu!"
+            echo "::error::Unresolved merge conflict marker found!"
             exit 1
           else
-            echo "Merge conflict yok."
+            echo "No merge conflicts."
           fi
 
-      - name: Check balanced braces in key scripts
+      - name: Check balanced braces in C# scripts
         run: |
           python3 - << 'PYEOF'
           import os, sys
@@ -51,9 +51,9 @@ jobs:
                       with open(path, "r", encoding="utf-8", errors="ignore") as fp:
                           text = fp.read()
                       if text.count("{") != text.count("}"):
-                          print(f"HATA: Süslü parantez sayısı uyuşmuyor -> {path}")
+                          print(f"ERROR: Unbalanced braces -> {path}")
                           errors += 1
           if errors > 0:
               sys.exit(1)
-          print("Tüm C# dosyalarında parantez dengesi doğrulandı.")
+          print("All C# scripts passed brace balance check.")
           PYEOF
