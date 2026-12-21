@@ -1,0 +1,59 @@
+name: Unity Project CI
+
+on:
+  push:
+    branches: [ main, master, "feat/**" ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  validate-unity-project:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Unity core folders
+        run: |
+          if [ -d "Assets" ]; then
+            echo "Assets klasörü bulundu."
+          else
+            echo "::warning::Kök dizinde Assets klasörü yok."
+          fi
+
+      - name: List C# scripts
+        run: |
+          CS_COUNT=$(find . -name "*.cs" -not -path "*/Library/*" | wc -l)
+          echo "Bulunan toplam C# script sayısı: $CS_COUNT"
+          test "$CS_COUNT" -gt 0
+
+      - name: Check for unresolved merge conflicts
+        run: |
+          if grep -rnE "^(<<<<<<<|=======|>>>>>>>)" --include="*.cs" --include="*.unity" --include="*.prefab" .; then
+            echo "::error::Çözülmemiş merge conflict işareti bulundu!"
+            exit 1
+          else
+            echo "Merge conflict yok."
+          fi
+
+      - name: Check balanced braces in key scripts
+        run: |
+          python3 - << 'PYEOF'
+          import os, sys
+          errors = 0
+          for root, _, files in os.walk("."):
+              if "Library" in root or ".git" in root:
+                  continue
+              for f in files:
+                  if f.endswith(".cs"):
+                      path = os.path.join(root, f)
+                      with open(path, "r", encoding="utf-8", errors="ignore") as fp:
+                          text = fp.read()
+                      if text.count("{") != text.count("}"):
+                          print(f"HATA: Süslü parantez sayısı uyuşmuyor -> {path}")
+                          errors += 1
+          if errors > 0:
+              sys.exit(1)
+          print("Tüm C# dosyalarında parantez dengesi doğrulandı.")
+          PYEOF
